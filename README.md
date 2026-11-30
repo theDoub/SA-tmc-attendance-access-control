@@ -114,12 +114,26 @@ cp .env.example .env
 | `TMC_SYNC_BACKOFF_JITTER_MIN` / `_MAX` | 0.8 / 1.0 | A1 §4.3.5 |
 
 ## 13. Running the Project
-Only the health endpoint and a `/scan` endpoint that answers **501 Not Implemented** exist.
 
-PowerShell: `.\.venv\Scripts\python.exe -m uvicorn tmc_access.config.container:create_default_app --factory`
-bash: `.venv/bin/python -m uvicorn tmc_access.config.container:create_default_app --factory`
+### Option A: Interactive Web Demo (`TMC Factory Gate Control Center`) — Recommended for Demo & Video Recording
+No Docker, Node.js, or external database is required (only the `.venv` setup in Section 12).
 
-Then open `http://127.0.0.1:8000/health` (expected `{"status":"ok","mode":"scaffold-only"}`).
+- **Windows PowerShell:**
+  ```powershell
+  .\.venv\Scripts\python.exe -m uvicorn tmc_access.config.demo_container:create_demo_app --factory --host 127.0.0.1 --port 8000
+  ```
+- **macOS / Linux (bash):**
+  ```bash
+  .venv/bin/python -m uvicorn tmc_access.config.demo_container:create_demo_app --factory --host 127.0.0.1 --port 8000
+  ```
+
+Then open **`http://127.0.0.1:8000/`** in your browser. Use the **Scenarios** bar (`S1`–`S7`) at the top to switch between all 7 demo scenarios, or click **Reset Demo** to clear `data/demo/` at any time. Full walkthrough: [docs/demo-web-guide.md](docs/demo-web-guide.md).
+
+### Option B: Core Edge API (`create_default_app`)
+- **Windows PowerShell:** `.\.venv\Scripts\python.exe -m uvicorn tmc_access.config.container:create_default_app --factory --host 127.0.0.1 --port 8000`
+- **macOS / Linux (bash):** `.venv/bin/python -m uvicorn tmc_access.config.container:create_default_app --factory --host 127.0.0.1 --port 8000`
+
+Then open `http://127.0.0.1:8000/health` (expected `{"status":"ok",...}`).
 
 ## 14. Running Tests
 ```powershell
