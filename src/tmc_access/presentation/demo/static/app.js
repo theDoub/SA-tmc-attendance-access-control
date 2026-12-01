@@ -4,6 +4,7 @@ const state = {
   activeTab: "attempts",
   currentToken: null,
   lastValidToken: null,
+  hasScannedCurrentToken: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +24,7 @@ async function api(path, options = {}) {
 function renderQrMatrix(token) {
   const box = $("qr-visual-container");
   if (!token) {
-    box.innerHTML = '<span style="font-size:11px;color:#6b7280">No QR</span>';
+    box.innerHTML = '<span style="font-size:11px;color:#6b7280">Chưa có QR</span>';
     return;
   }
   const size = 21;
@@ -53,15 +54,15 @@ function renderQrMatrix(token) {
 }
 
 const IDLE_PIPELINE_STEPS = [
-  { step: "1. QR Received", detail: "Awaiting scan payload", state: "skipped" },
-  { step: "2. Ed25519 Signature", detail: "PublicKeyQrValidator", state: "skipped" },
-  { step: "3. Replay Guard", detail: "ReplayGuardStore", state: "skipped" },
-  { step: "4. Local Policy", detail: "AccessPolicyEvaluator", state: "skipped" },
-  { step: "5. Phase 1 Attempt", detail: "SQLite access_attempts", state: "skipped" },
-  { step: "6. Turnstile Unlock", detail: "GateAdapter ACK", state: "skipped" },
-  { step: "7. Passage Query", detail: "Sensor confirmation", state: "skipped" },
-  { step: "8. Phase 2 Outbox", detail: "Attendance + Outbox", state: "skipped" },
-  { step: "9. Hub Sync", detail: "Outbox SyncService", state: "skipped" },
+  { step: "1. Nhận QR tại Edge", detail: "Chờ payload từ scanner", state: "skipped" },
+  { step: "2. Xác thực chữ ký và claims", detail: "PublicKeyQrValidator · Ed25519", state: "skipped" },
+  { step: "3. Chống sử dụng lại QR", detail: "ReplayGuardStore · jti", state: "skipped" },
+  { step: "4. Đánh giá policy tại cổng", detail: "AccessPolicyEvaluator", state: "skipped" },
+  { step: "5. Lưu access attempt", detail: "SQLite access_attempts", state: "skipped" },
+  { step: "6. Nhận controller ACK", detail: "GateAdapter · chưa phải passage", state: "skipped" },
+  { step: "7. Xác nhận physical passage", detail: "Cảm biến passage", state: "skipped" },
+  { step: "8. Commit attendance + outbox", detail: "Một SQLite transaction", state: "skipped" },
+  { step: "9. Đồng bộ Hub bất đồng bộ", detail: "Outbox SyncService", state: "skipped" },
 ];
 
 function setAckEvidence(ackText, ackClass, evText, evClass) {
@@ -92,8 +93,8 @@ function updateGateVisual(status, reasonCode) {
   if (!status) {
     badge.textContent = "LOCKED";
     cap.textContent = "LOCKED - Awaiting Scan";
-    banner.textContent = "Ready. Issue a credential and scan at the gate.";
-    setAckEvidence("Awaiting", "pill-neutral", "Awaiting", "pill-neutral");
+    banner.textContent = "Sẵn sàng. Hãy tạo QR rồi bấm Quét QR tại cổng.";
+    setAckEvidence("Đang chờ", "pill-neutral", "Đang chờ", "pill-neutral");
     return;
   }
 
@@ -104,7 +105,7 @@ function updateGateVisual(status, reasonCode) {
     badge.className = "pill pill-online";
     cap.textContent = "PASSAGE CONFIRMED (Attendance Persisted)";
     banner.className = "outcome-banner outcome-ok";
-    banner.textContent = `Access granted & passage confirmed (${status}).`;
+    banner.textContent = `Cho phép qua cổng và đã ghi nhận chấm công (${status}).`;
     setAckEvidence("ACKNOWLEDGED", "pill-online", "CONFIRMED", "pill-online");
   } else if (status === "PASSAGE_UNRESOLVED") {
     arm.setAttribute("class", "gate-arm-open");
@@ -112,7 +113,7 @@ function updateGateVisual(status, reasonCode) {
     badge.className = "pill pill-warn";
     cap.textContent = `UNRESOLVED (${reasonCode || "NO_PASSAGE"})`;
     banner.className = "outcome-banner outcome-warn";
-    banner.textContent = `Gate unlocked but passage unresolved: ${reasonCode}. No attendance recorded.`;
+    banner.textContent = `Cổng đã mở nhưng chưa xác nhận người đi qua: ${reasonCode}. Chưa ghi chấm công.`;
     setAckEvidence("ACKNOWLEDGED", "pill-online", reasonCode || "NOT_CONFIRMED", "pill-warn");
   } else if (status.startsWith("UNLOCK_")) {
     arm.setAttribute("class", "gate-arm-denied");
@@ -120,7 +121,7 @@ function updateGateVisual(status, reasonCode) {
     badge.className = "pill pill-offline";
     cap.textContent = `${status} (${reasonCode || ""})`;
     banner.className = "outcome-banner outcome-err";
-    banner.textContent = `Turnstile failure: ${status} (${reasonCode || "GATE_ERROR"}). No attendance recorded.`;
+    banner.textContent = `Cổng gặp lỗi: ${status} (${reasonCode || "GATE_ERROR"}). Chưa ghi chấm công.`;
     setAckEvidence(status.replace("UNLOCK_", ""), "pill-offline", "NOT_CONFIRMED", "pill-neutral");
   } else {
     arm.setAttribute("class", "gate-arm-denied");
@@ -128,16 +129,58 @@ function updateGateVisual(status, reasonCode) {
     badge.className = "pill pill-offline";
     cap.textContent = `DENIED (${reasonCode || ""})`;
     banner.className = "outcome-banner outcome-err";
-    banner.textContent = `Access denied: ${reasonCode || "DENIED"}. Gate remained locked.`;
+    banner.textContent = `Từ chối truy cập: ${reasonCode || "DENIED"}. Cổng vẫn khóa.`;
     setAckEvidence("NOT_CALLED", "pill-neutral", "NONE", "pill-neutral");
   }
 }
 
+const TIMELINE_STEP_LABELS = {
+  "1. QR Received": "1. Nhận QR tại Edge",
+  "2. Signature & Claims Checked": "2. Xác thực chữ ký và claims",
+  "3. Replay Decision": "3. Chống sử dụng lại QR",
+  "4. Access Policy Evaluated": "4. Đánh giá policy tại cổng",
+  "5. AccessAttempt Persisted": "5. Lưu access attempt",
+  "6. Gate Unlock Result": "6. Kết quả controller ACK",
+  "7. Passage Confirmation Result": "7. Xác nhận physical passage",
+  "8. Attendance + Outbox Persisted": "8. Commit attendance + outbox",
+  "9. Hub Synchronization Status": "9. Đồng bộ Hub bất đồng bộ",
+};
+
+const TIMELINE_STATE_LABELS = {
+  completed: "HOÀN TẤT",
+  failed: "DỪNG TẠI ĐÂY",
+  pending: "ĐANG CHỜ",
+  skipped: "CHƯA THỰC HIỆN",
+};
+
+function localizeTimelineDetail(detail) {
+  if (detail === "Skipped") return "Không thực hiện";
+  if (detail === "Gate not called") return "Không gọi turnstile";
+  if (detail === "GateAck.ACKNOWLEDGED") return "Controller đã ACK lệnh mở";
+  if (detail === "PassageStatus.CONFIRMED") return "Cảm biến xác nhận đã đi qua";
+  if (detail === "No attendance created") return "Không tạo attendance hoặc outbox";
+  if (detail === "No outbox event") return "Không có outbox event";
+  if (detail === "Ed25519 signature & required claims valid") {
+    return "Chữ ký Ed25519 và claims bắt buộc hợp lệ";
+  }
+  if (detail === "jti accepted (unique)") return "jti hợp lệ và chưa từng sử dụng";
+  return detail.replace(/^Station /, "Trạm ").replace(", Gate ", ", Cổng ");
+}
+
+function localizeTimelineStep(step) {
+  return {
+    ...step,
+    step: TIMELINE_STEP_LABELS[step.step] || step.step,
+    detail: localizeTimelineDetail(step.detail),
+  };
+}
+
 function renderTimeline(steps) {
-  const localSteps = steps.slice(0, 8);
-  const syncStep = steps[8] || {
-    step: "9. Hub Synchronization",
-    detail: "Not reached",
+  const localizedSteps = steps.map(localizeTimelineStep);
+  const localSteps = localizedSteps.slice(0, 8);
+  const syncStep = localizedSteps[8] || {
+    step: "9. Đồng bộ Hub bất đồng bộ",
+    detail: "Chưa thực hiện",
     state: "skipped",
   };
   $("timeline-list").innerHTML = localSteps
@@ -146,7 +189,10 @@ function renderTimeline(steps) {
     <li class="tl-item tl-${s.state}">
       <span class="tl-dot"></span>
       <div>
-        <strong>${s.step}</strong>
+        <div class="tl-title-row">
+          <strong>${s.step}</strong>
+          <span class="tl-state">${TIMELINE_STATE_LABELS[s.state] || s.state}</span>
+        </div>
         <p>${s.detail}</p>
       </div>
     </li>`
@@ -158,7 +204,10 @@ function renderTimeline(steps) {
       <div class="tl-item tl-${syncStep.state}">
         <span class="tl-dot"></span>
         <div>
-          <strong>${syncStep.step}</strong>
+          <div class="tl-title-row">
+            <strong>${syncStep.step}</strong>
+            <span class="tl-state">${TIMELINE_STATE_LABELS[syncStep.state] || syncStep.state}</span>
+          </div>
           <p>${syncStep.detail}</p>
         </div>
       </div>`;
@@ -194,8 +243,8 @@ function applyState(s) {
   if (wanBanner && wanLabel) {
     wanBanner.className = hubOnline ? "wan-link wan-online" : "wan-link wan-offline";
     wanLabel.textContent = hubOnline
-      ? "Edge \u2194 Hub Link: ONLINE"
-      : "Edge \u2194 Hub Link: OFFLINE (Local Gate Active)";
+      ? "Đường truyền Edge \u2194 Hub: ONLINE"
+      : "Đường truyền Edge \u2194 Hub: OFFLINE (Edge vẫn xử lý cục bộ)";
   }
   const flowLink = $("sync-flow-link");
   const flowHub = $("sync-flow-hub");
@@ -204,16 +253,16 @@ function applyState(s) {
     flowLink.className = hubOnline ? "sync-arrow sync-arrow-online" : "sync-arrow sync-arrow-offline";
     flowHub.className = hubOnline ? "sync-node sync-node-hub" : "sync-node sync-node-hub hub-offline";
     flowSub.textContent = hubOnline
-      ? "Idempotent ingestion (ONLINE)"
-      : "Disconnected (Edge keeps operating)";
+      ? "Nhận event idempotent · ONLINE"
+      : "Mất kết nối · Edge vẫn hoạt động";
   }
   const sideDot = $("sidebar-hub-dot");
   const sideText = $("sidebar-hub-text");
   if (sideDot && sideText) {
     sideDot.className = hubOnline ? "status-dot dot-online" : "status-dot dot-offline";
-    sideText.textContent = hubOnline ? "Hub Connected" : "Hub Offline";
+    sideText.textContent = hubOnline ? "Hub đang kết nối" : "Hub mất kết nối";
   }
-  $("btn-toggle-hub").textContent = hubOnline ? "Switch Hub OFFLINE" : "Switch Hub ONLINE";
+  $("btn-toggle-hub").textContent = hubOnline ? "Chuyển Hub OFFLINE" : "Kết nối lại Hub";
   $("chk-lose-ack").checked = s.connectivity.lose_ack_once;
 
   $("kpi-pending").textContent = s.outbox_counts.PENDING;
@@ -230,9 +279,17 @@ function applyState(s) {
   if ($("stat-hub")) $("stat-hub").textContent = s.hub_event_count;
   if ($("nav-badge-attempts")) $("nav-badge-attempts").textContent = s.attempt_count;
   if ($("nav-badge-pending")) $("nav-badge-pending").textContent = s.outbox_counts.PENDING;
-  if ($("btn-quick-sync")) {
-    $("btn-quick-sync").textContent =
-      s.outbox_counts.PENDING > 0 ? `Sync Outbox (${s.outbox_counts.PENDING})` : "Sync Outbox";
+  for (const buttonId of ["btn-quick-sync", "btn-flow-sync"]) {
+    const button = $(buttonId);
+    if (!button) continue;
+    const pending = s.outbox_counts.PENDING;
+    button.textContent = pending > 0 ? `Đồng bộ dữ liệu (${pending})` : "Đồng bộ dữ liệu";
+    button.disabled = pending === 0 || !hubOnline;
+    button.title = !hubOnline
+      ? "Hub đang offline. Mở màn hình Kết nối & đồng bộ để bật lại."
+      : pending === 0
+        ? "Không có dữ liệu đang chờ đồng bộ."
+        : "Gửi các sự kiện đang chờ lên Hub.";
   }
   if ($("stat-station-label")) {
     $("stat-station-label").textContent = `${$("input-station").value || "STATION_BD_01"} · ${
@@ -253,7 +310,7 @@ function applyState(s) {
     wBadge.textContent = `Backoff: ${s.retry_worker.next_backoff_seconds}s`;
     wBadge.className = "pill pill-warn";
   } else {
-    wBadge.textContent = "Worker Ready";
+    wBadge.textContent = "Sync worker sẵn sàng";
     wBadge.className = "pill pill-neutral";
   }
   $("sync-status-msg").textContent = s.retry_worker.last_message;
@@ -289,18 +346,20 @@ function updateQrExpiry(expUnix) {
   const el = $("qr-expiry-badge");
   if (!el) return;
   if (!expUnix) {
-    el.textContent = "No active token";
+    el.textContent = "Chưa có QR đang hoạt động";
     el.className = "qr-expiry";
     return;
   }
   const render = () => {
     const remaining = Math.floor(expUnix - Date.now() / 1000);
     if (remaining > 0) {
-      el.textContent = `Expires in ${remaining}s`;
+      el.textContent = `Hết hạn sau ${remaining}s`;
       el.className = "qr-expiry qr-expiry-valid";
     } else {
-      el.textContent = "Token expired";
+      el.textContent = "QR đã hết hạn";
       el.className = "qr-expiry qr-expiry-expired";
+      state.currentToken = null;
+      updateFlowActions();
       if (qrExpiryTimer) {
         clearInterval(qrExpiryTimer);
         qrExpiryTimer = null;
@@ -311,6 +370,39 @@ function updateQrExpiry(expUnix) {
   qrExpiryTimer = setInterval(render, 1000);
 }
 
+function updateFlowActions() {
+  const scanButton = $("btn-scan-qr");
+  const replayButton = $("btn-replay-qr");
+  const hint = $("flow-action-hint");
+
+  scanButton.disabled = !state.currentToken;
+  replayButton.disabled = !state.hasScannedCurrentToken || !state.lastValidToken;
+
+  if (state.currentToken) {
+    hint.textContent = "QR đã sẵn sàng. Tiếp theo, bấm Quét QR tại cổng.";
+    hint.className = "flow-action-hint is-ready";
+  } else if (state.hasScannedCurrentToken) {
+    hint.textContent = "QR đã được sử dụng. Bạn có thể thử quét lại để kiểm tra chống replay.";
+    hint.className = "flow-action-hint";
+  } else {
+    hint.textContent = "Tạo QR để mở khóa bước quét.";
+    hint.className = "flow-action-hint";
+  }
+}
+
+function clearTransientFlow() {
+  state.currentToken = null;
+  state.lastValidToken = null;
+  state.hasScannedCurrentToken = false;
+  $("qr-token-preview").textContent = "Chưa tạo QR";
+  $("qr-claims-preview").textContent = "{}";
+  updateQrExpiry(null);
+  renderQrMatrix(null);
+  updateGateVisual(null, null);
+  renderTimeline(IDLE_PIPELINE_STEPS);
+  updateFlowActions();
+}
+
 async function issueQr(malformed = false) {
   const employee_id = $("select-employee").value;
   const station_id = $("input-station").value;
@@ -318,12 +410,14 @@ async function issueQr(malformed = false) {
     method: "POST",
     body: JSON.stringify({ employee_id, station_id, malformed }),
   });
-  state.currentToken = data.token;
+  state.currentToken = malformed ? null : data.token;
+  state.hasScannedCurrentToken = false;
   if (!malformed) state.lastValidToken = data.token;
   $("qr-token-preview").textContent = `${data.token.slice(0, 42)}... (${data.token.length} chars)`;
   $("qr-claims-preview").textContent = JSON.stringify(data.claims, null, 2);
   updateQrExpiry(malformed ? null : data.claims?.exp);
   renderQrMatrix(data.token);
+  updateFlowActions();
   return data.token;
 }
 
@@ -341,6 +435,11 @@ async function performScan(token) {
   });
   updateGateVisual(res.attempt.status, res.attempt.reason_code);
   renderTimeline(res.timeline);
+  if (state.currentToken === token) {
+    state.currentToken = null;
+    state.hasScannedCurrentToken = true;
+  }
+  updateFlowActions();
   applyState(res.state);
   await loadTable();
 }
@@ -450,41 +549,44 @@ async function loadTable() {
 async function init() {
   const s = await api("/demo/state");
   applyState(s);
-  renderQrMatrix(null);
-  updateGateVisual(null, null);
-  renderTimeline(IDLE_PIPELINE_STEPS);
+  clearTransientFlow();
   await loadTable();
+  await applyScenarioPreset("s1", document.querySelector('.scenario-btn[data-scenario="s1"]'));
 }
 
-$("select-factory").addEventListener("change", syncFactorySelection);
+$("select-factory").addEventListener("change", () => {
+  syncFactorySelection();
+  clearTransientFlow();
+});
 $("select-direction").addEventListener("change", () => {
   const dirLabel = $("gate-dir-label");
   if (dirLabel) {
     dirLabel.textContent = $("select-direction").value === "EXIT" ? "\u2190 EXIT" : "ENTRY \u2192";
   }
+  clearTransientFlow();
 });
-$("select-employee").addEventListener("change", updateEmployeeNote);
+$("select-gate").addEventListener("change", clearTransientFlow);
+$("select-employee").addEventListener("change", () => {
+  updateEmployeeNote();
+  clearTransientFlow();
+});
 $("select-gate-scenario").addEventListener("change", async () => {
   const s = await api("/demo/connectivity", {
     method: "POST",
     body: JSON.stringify({ gate_scenario: $("select-gate-scenario").value }),
   });
   applyState(s);
+  clearTransientFlow();
 });
 
 $("btn-gen-qr").addEventListener("click", () => issueQr(false));
-$("btn-new-qr").addEventListener("click", () => issueQr(false));
 $("btn-scan-qr").addEventListener("click", async () => {
-  const tok = state.currentToken || (await issueQr(false));
-  await performScan(tok);
+  if (state.currentToken) await performScan(state.currentToken);
 });
 $("btn-replay-qr").addEventListener("click", async () => {
-  const tok = state.lastValidToken || state.currentToken;
-  if (!tok) {
-    alert("Generate and scan a valid QR first.");
-    return;
+  if (state.lastValidToken && state.hasScannedCurrentToken) {
+    await performScan(state.lastValidToken);
   }
-  await performScan(tok);
 });
 $("btn-malformed-qr").addEventListener("click", async () => {
   const tok = await issueQr(true);
@@ -527,14 +629,7 @@ $("btn-refresh").addEventListener("click", async () => {
 
 $("btn-reset").addEventListener("click", async () => {
   const s = await api("/demo/reset", { method: "POST" });
-  state.currentToken = null;
-  state.lastValidToken = null;
-  $("qr-token-preview").textContent = "None issued yet";
-  $("qr-claims-preview").textContent = "{}";
-  updateQrExpiry(null);
-  renderQrMatrix(null);
-  updateGateVisual(null, null);
-  renderTimeline(IDLE_PIPELINE_STEPS);
+  clearTransientFlow();
   applyState(s);
   await loadTable();
 });
@@ -542,7 +637,7 @@ $("btn-reset").addEventListener("click", async () => {
 $("btn-demo-mode").addEventListener("click", () => {
   const active = document.body.classList.toggle("presentation-mode");
   const btn = $("btn-demo-mode");
-  btn.textContent = active ? "Exit Presentation" : "Presentation Mode";
+  btn.textContent = active ? "Thoát trình chiếu" : "Chế độ trình chiếu";
   btn.className = active ? "btn btn-primary" : "btn btn-secondary";
 });
 
@@ -562,7 +657,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: true,
     lose_ack_once: false,
-    guide: "Employee A + GATE_01 ready -> Generate Signed QR -> Scan QR -> Sync Pending Events.",
+    guide: "TC-01: QR hợp lệ + policy ALLOW → passage confirmed → 1 attendance + 1 outbox PENDING.",
   },
   s2: {
     employee_id: "emp_001",
@@ -570,7 +665,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: true,
     lose_ack_once: false,
-    guide: "Click Submit Malformed QR to verify QR_MALFORMED rejection while gate stays LOCKED.",
+    guide: "Bổ sung: QR sai định dạng → QR_MALFORMED → không gọi turnstile, không tạo attendance.",
   },
   s3: {
     employee_id: "emp_001",
@@ -578,7 +673,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: true,
     lose_ack_once: false,
-    guide: "Generate & Scan a valid QR once, then click Replay Same QR to trigger QR_REPLAYED.",
+    guide: "TC-02: Dùng lại chính QR đã được chấp nhận → QR_REPLAYED → không tạo attendance thứ hai.",
   },
   s4: {
     employee_id: "emp_002",
@@ -586,7 +681,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: true,
     lose_ack_once: false,
-    guide: "Employee B (GATE_02 only) at GATE_01 -> Generate Signed QR -> Scan QR -> NOT_AUTHORIZED_FOR_GATE.",
+    guide: "Bổ sung: QR hợp lệ nhưng policy DENY tại GATE_01 → không gửi lệnh mở cổng.",
   },
   s5: {
     employee_id: "emp_001",
@@ -594,7 +689,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "rejected",
     connected: true,
     lose_ack_once: false,
-    guide: "Mock set to 'rejected' (or pick timeout / acked_no_passage) -> Scan QR -> zero attendance created.",
+    guide: "Bổ sung: Policy ALLOW nhưng turnstile từ chối lệnh → có access attempt, không có attendance.",
   },
   s6: {
     employee_id: "emp_001",
@@ -602,7 +697,7 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: false,
     lose_ack_once: false,
-    guide: "Hub set OFFLINE -> Scan QR (PENDING in Outbox) -> Switch Hub ONLINE -> Sync Pending Events.",
+    guide: "TC-03: Hub OFFLINE → passage vẫn được lưu local + outbox PENDING → kết nối lại → SYNCED.",
   },
   s7: {
     employee_id: "emp_001",
@@ -610,42 +705,48 @@ const SCENARIO_PRESETS = {
     gate_scenario: "acked_with_passage",
     connected: true,
     lose_ack_once: true,
-    guide: "Hub ONLINE + Lost ACK armed -> Scan QR -> Simulate Retry (Hub +1, PENDING) -> Switch ONLINE -> Simulate Retry (SYNCED).",
+    guide: "Bổ sung: Hub đã commit nhưng Edge mất ACK → retry cùng transaction_id → không tạo bản ghi trùng.",
   },
 };
 
-document.querySelectorAll(".scenario-btn").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    const preset = SCENARIO_PRESETS[btn.dataset.scenario];
-    if (!preset) return;
-    document.querySelectorAll(".scenario-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
+async function applyScenarioPreset(scenarioId, button) {
+  const preset = SCENARIO_PRESETS[scenarioId];
+  if (!preset) return;
 
-    $("select-factory").value = "BINH_DUONG";
-    syncFactorySelection();
-    $("select-gate").value = preset.gate_id;
-    $("select-direction").value = "ENTRY";
-    $("select-employee").value = preset.employee_id;
-    updateEmployeeNote();
-    $("select-gate-scenario").value = preset.gate_scenario;
-    $("scenario-guide-text").textContent = preset.guide;
+  document.querySelectorAll(".scenario-btn").forEach((item) => item.classList.remove("active"));
+  if (button) button.classList.add("active");
 
-    const s = await api("/demo/connectivity", {
-      method: "POST",
-      body: JSON.stringify({
-        connected: preset.connected,
-        lose_ack_once: preset.lose_ack_once,
-        gate_scenario: preset.gate_scenario,
-      }),
-    });
-    applyState(s);
+  $("select-factory").value = "BINH_DUONG";
+  syncFactorySelection();
+  $("select-gate").value = preset.gate_id;
+  $("select-direction").value = "ENTRY";
+  $("gate-dir-label").textContent = "ENTRY \u2192";
+  $("select-employee").value = preset.employee_id;
+  updateEmployeeNote();
+  $("select-gate-scenario").value = preset.gate_scenario;
+  $("scenario-guide-text").textContent = preset.guide;
+
+  const s = await api("/demo/connectivity", {
+    method: "POST",
+    body: JSON.stringify({
+      connected: preset.connected,
+      lose_ack_once: preset.lose_ack_once,
+      gate_scenario: preset.gate_scenario,
+    }),
   });
+  applyState(s);
+  clearTransientFlow();
+  switchView("gate");
+}
+
+document.querySelectorAll(".scenario-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyScenarioPreset(btn.dataset.scenario, btn));
 });
 
 const VIEW_TITLES = {
-  gate: "Gate Control",
-  ledger: "SQLite Ledger",
-  sync: "Hub & Sync",
+  gate: "Quét QR tại cổng",
+  ledger: "Dữ liệu đã lưu",
+  sync: "Kết nối & đồng bộ",
 };
 
 function switchView(viewName) {
@@ -656,7 +757,7 @@ function switchView(viewName) {
     v.classList.toggle("active", v.id === `view-${viewName}`);
   });
   if ($("page-breadcrumb")) {
-    $("page-breadcrumb").textContent = VIEW_TITLES[viewName] || "Gate Control";
+    $("page-breadcrumb").textContent = VIEW_TITLES[viewName] || "Quét QR tại cổng";
   }
 }
 
@@ -668,12 +769,18 @@ if ($("btn-goto-ledger")) {
   $("btn-goto-ledger").addEventListener("click", () => switchView("ledger"));
 }
 
-if ($("btn-quick-sync")) {
-  $("btn-quick-sync").addEventListener("click", async () => {
-    const res = await api("/demo/sync", { method: "POST", body: JSON.stringify({ mode: "sync" }) });
-    applyState(res.state);
-    await loadTable();
+async function syncPendingEvents() {
+  const res = await api("/demo/sync", {
+    method: "POST",
+    body: JSON.stringify({ mode: "sync" }),
   });
+  applyState(res.state);
+  await loadTable();
+}
+
+for (const buttonId of ["btn-quick-sync", "btn-flow-sync"]) {
+  const button = $(buttonId);
+  if (button) button.addEventListener("click", syncPendingEvents);
 }
 
 init();

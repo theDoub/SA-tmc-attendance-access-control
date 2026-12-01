@@ -8,31 +8,16 @@
 </head>
 <body>
   <div class="admin-layout">
-    <!-- Left Dark Admin Sidebar -->
+    <!-- Main navigation sidebar -->
     <aside class="sidebar" aria-label="Admin Navigation">
-      <div class="sidebar-brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" />
-            <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z" />
-          </svg>
-        </div>
-        <div>
-          <div class="brand-title">TMC Access</div>
-          <div class="brand-sub">Edge Gate Admin</div>
-        </div>
-      </div>
-
       <div class="sidebar-section">
-        <div class="sidebar-heading">Workspace</div>
+        <div class="sidebar-heading">Khu vực chính</div>
         <button class="nav-item active" data-view="gate" type="button">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="14" rx="2" />
             <path d="M8 21h8M12 18v3" />
           </svg>
-          <span>Gate Control</span>
+          <span>Quét QR tại cổng</span>
         </button>
         <button class="nav-item" data-view="ledger" type="button">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -40,7 +25,7 @@
             <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
             <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
           </svg>
-          <span>SQLite Ledger</span>
+          <span>Dữ liệu đã lưu</span>
           <span class="nav-badge" id="nav-badge-attempts">0</span>
         </button>
         <button class="nav-item" data-view="sync" type="button">
@@ -50,20 +35,20 @@
             <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
             <path d="M16 16h5v5" />
           </svg>
-          <span>Hub &amp; Sync</span>
+          <span>Kết nối &amp; đồng bộ</span>
           <span class="nav-badge nav-badge-warn" id="nav-badge-pending">0</span>
         </button>
       </div>
 
       <div class="sidebar-section sidebar-scenarios">
-        <div class="sidebar-heading">Demo Scenarios</div>
-        <button class="scenario-btn active" data-scenario="s1" type="button">S1 · Happy Path</button>
-        <button class="scenario-btn" data-scenario="s2" type="button">S2 · Malformed QR</button>
-        <button class="scenario-btn" data-scenario="s3" type="button">S3 · Replay Attack</button>
-        <button class="scenario-btn" data-scenario="s4" type="button">S4 · Policy Denied</button>
-        <button class="scenario-btn" data-scenario="s5" type="button">S5 · Turnstile Fail</button>
-        <button class="scenario-btn" data-scenario="s6" type="button">S6 · Offline &rarr; Sync</button>
-        <button class="scenario-btn" data-scenario="s7" type="button">S7 · Lost ACK Retry</button>
+        <div class="sidebar-heading">Tình huống thiết lập sẵn</div>
+        <button class="scenario-btn active" data-scenario="s1" type="button">S1 · Chấm công thành công</button>
+        <button class="scenario-btn" data-scenario="s2" type="button">S2 · QR sai định dạng</button>
+        <button class="scenario-btn" data-scenario="s3" type="button">S3 · Chặn QR dùng lại</button>
+        <button class="scenario-btn" data-scenario="s4" type="button">S4 · Policy từ chối</button>
+        <button class="scenario-btn" data-scenario="s5" type="button">S5 · Lỗi turnstile</button>
+        <button class="scenario-btn" data-scenario="s6" type="button">S6 · Offline và kết nối lại</button>
+        <button class="scenario-btn" data-scenario="s7" type="button">S7 · Mất ACK và retry</button>
       </div>
 
       <div class="sidebar-footer">
@@ -71,7 +56,7 @@
           <span id="sidebar-hub-dot" class="status-dot dot-online"></span>
           <span id="sidebar-hub-text">Hub Connected</span>
         </div>
-        <button id="btn-reset" class="btn btn-sidebar-reset" type="button">Reset Demo Data</button>
+        <button id="btn-reset" class="btn btn-sidebar-reset" type="button">Xóa dữ liệu để làm lại</button>
       </div>
     </aside>
 
@@ -81,19 +66,20 @@
         <div class="topbar-title-group">
           <h1 id="page-title">TMC Factory Gate Control Center</h1>
           <span class="topbar-sep">/</span>
-          <span id="page-breadcrumb" class="topbar-crumb">Gate Control</span>
+          <span id="page-breadcrumb" class="topbar-crumb">Quét QR tại cổng</span>
         </div>
         <div class="topbar-actions">
           <span id="hub-status-pill" class="pill pill-online">Hub: ONLINE</span>
-          <button id="btn-quick-sync" class="btn btn-primary-soft" type="button">Sync Outbox</button>
-          <button id="btn-demo-mode" class="btn btn-secondary" type="button">Presentation Mode</button>
-          <button id="btn-refresh" class="btn btn-secondary" type="button">Refresh</button>
+          <button id="btn-quick-sync" class="btn btn-primary-soft" type="button">Đồng bộ dữ liệu</button>
+          <button id="btn-demo-mode" class="btn btn-secondary" type="button">Chế độ trình chiếu</button>
+          <button id="btn-refresh" class="btn btn-secondary" type="button">Làm mới</button>
         </div>
       </header>
 
       <div class="scenario-banner">
-        <span class="scenario-tag">Active Guide</span>
-        <span id="scenario-guide-text">Employee A + GATE_01 ready &rarr; Generate QR &rarr; Scan QR at Gate &rarr; Sync Outbox.</span>
+        <span class="workflow-label">Mục tiêu minh chứng</span>
+        <span id="scenario-guide-text">TC-01: QR hợp lệ + policy ALLOW &rarr; passage confirmed &rarr; attendance + outbox.</span>
+        <span class="prototype-boundary">A2 Edge prototype · mock turnstile · simulated Hub</span>
       </div>
 
       <main class="content-area">
@@ -102,22 +88,22 @@
           <!-- 4 Top Stat Cards -->
           <div class="stats-grid">
             <div class="stat-card">
-              <div class="stat-label">Gate Status</div>
+              <div class="stat-label">Trạng thái cổng</div>
               <div class="stat-value"><span id="gate-status-badge" class="pill pill-neutral">LOCKED</span></div>
               <div class="stat-sub" id="stat-station-label">STATION_BD_01 · GATE_01</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Access Attempts</div>
+              <div class="stat-label">Lượt quét QR</div>
               <div class="stat-value" id="stat-attempts">0</div>
-              <div class="stat-sub">Audit log in SQLite WAL</div>
+              <div class="stat-sub">Đã ghi vào nhật ký cục bộ</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Attendance Saved</div>
+              <div class="stat-label">Lượt chấm công</div>
               <div class="stat-value" id="stat-attendance">0</div>
-              <div class="stat-sub">Confirmed passages only</div>
+              <div class="stat-sub">Chỉ tính khi đã đi qua cổng</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">Outbox Queue</div>
+              <div class="stat-label">Chờ đồng bộ</div>
               <div class="stat-value"><span id="stat-pending">0</span> <span class="stat-unit">pending</span></div>
               <div class="stat-sub"><span id="stat-synced">0</span> synced · <span id="stat-hub">0</span> on Hub</div>
             </div>
@@ -129,39 +115,39 @@
             <div class="stack-col">
               <article class="card">
                 <div class="card-header">
-                  <h2>Turnstile Lane Simulator</h2>
-                  <span class="tag tag-impl">AccessCoordinator</span>
+                  <h2><span class="step-number">2</span> Edge xử lý truy cập tại cổng</h2>
+                  <span class="tag tag-impl">AccessCoordinator · local decision</span>
                 </div>
 
                 <div class="form-row-5">
                   <label>
-                    Factory
+                    Nhà máy
                     <select id="select-factory"></select>
                   </label>
                   <label>
-                    Station
+                    Trạm
                     <input id="input-station" type="text" readonly />
                   </label>
                   <label>
-                    Gate
+                    Cổng
                     <select id="select-gate"></select>
                   </label>
                   <label>
-                    Direction
+                    Hướng đi
                     <select id="select-direction">
-                      <option value="ENTRY">ENTRY</option>
-                      <option value="EXIT">EXIT</option>
+                      <option value="ENTRY">Đi vào (ENTRY)</option>
+                      <option value="EXIT">Đi ra (EXIT)</option>
                     </select>
                   </label>
                   <label>
-                    <span>Turnstile Mock</span>
+                    <span>Phản hồi của cổng</span>
                     <select id="select-gate-scenario">
-                      <option value="acked_with_passage">acked_with_passage</option>
-                      <option value="acked_no_passage">acked_no_passage</option>
-                      <option value="acked_passage_unavailable">acked_passage_unavailable</option>
-                      <option value="rejected">rejected</option>
-                      <option value="timeout">timeout</option>
-                      <option value="unavailable">unavailable</option>
+                      <option value="acked_with_passage">Mở cổng + xác nhận đi qua</option>
+                      <option value="acked_no_passage">Mở cổng, chưa thấy người đi qua</option>
+                      <option value="acked_passage_unavailable">Không đọc được cảm biến</option>
+                      <option value="rejected">Cổng từ chối lệnh mở</option>
+                      <option value="timeout">Cổng phản hồi quá hạn</option>
+                      <option value="unavailable">Cổng không hoạt động</option>
                     </select>
                   </label>
                 </div>
@@ -197,17 +183,17 @@
 
                 <div class="ack-evidence-bar">
                   <div class="ae-item">
-                    <span class="ae-label">Controller ACK</span>
+                    <span class="ae-label">Controller ACK · đã nhận lệnh mở</span>
                     <span id="pill-controller-ack" class="pill pill-neutral">Awaiting</span>
                   </div>
                   <div class="ae-item">
-                    <span class="ae-label">Passage Evidence</span>
+                    <span class="ae-label">Passage · cảm biến xác nhận đi qua</span>
                     <span id="pill-passage-evidence" class="pill pill-neutral">Awaiting</span>
                   </div>
                 </div>
 
                 <div class="last-result-wrap">
-                  <span class="last-result-label">Last Scan Result</span>
+                  <span class="last-result-label">Kết quả lần quét gần nhất</span>
                   <div id="last-outcome-banner" class="outcome-banner outcome-neutral">
                     Ready. Issue a credential and scan at the gate.
                   </div>
@@ -216,10 +202,10 @@
 
               <article class="card">
                 <div class="card-header">
-                  <h2>9-Stage Execution Pipeline</h2>
-                  <span class="tag tag-impl">Confirmed Backend States</span>
+                  <h2><span class="step-number">3</span> Bằng chứng xử lý và lưu cục bộ</h2>
+                  <span class="tag tag-impl">SQLite WAL · transactional outbox</span>
                 </div>
-                <div class="pipeline-group-label">Local Edge Processing (Steps 1&ndash;8 &middot; Offline-Capable)</div>
+                <div class="pipeline-group-label">Luồng tại Edge (bước 1&ndash;8 · không chờ Hub)</div>
                 <ol id="timeline-list" class="timeline-list">
                   <li class="tl-item tl-skipped">
                     <span class="tl-dot"></span>
@@ -229,13 +215,13 @@
                     </div>
                   </li>
                 </ol>
-                <div class="pipeline-group-label pipeline-group-async">Asynchronous Hub Synchronization (Step 9 &middot; Decoupled)</div>
+                <div class="pipeline-group-label pipeline-group-async">Đồng bộ Hub (bước 9 · bất đồng bộ, tách khỏi luồng mở cổng)</div>
                 <div id="timeline-sync-stage" class="timeline-sync-box">
                   <div class="tl-item tl-skipped">
                     <span class="tl-dot"></span>
                     <div>
-                      <strong>9. Hub Synchronization</strong>
-                      <p>Not reached &mdash; awaiting confirmed passage &amp; outbox write.</p>
+                      <strong>9. Đồng bộ lên Hub mô phỏng</strong>
+                      <p>Chưa thực hiện &mdash; cần passage confirmed và outbox PENDING.</p>
                     </div>
                   </div>
                 </div>
@@ -246,12 +232,14 @@
             <div class="stack-col">
               <article class="card credential-card">
                 <div class="card-header">
-                  <h2>Employee QR Credential</h2>
-                  <span class="tag tag-sim">Ed25519 Prototype</span>
+                  <h2><span class="step-number">1</span> Chuẩn bị credential demo</h2>
+                  <span class="tag tag-sim">Demo issuer · ngoài Edge production scope</span>
                 </div>
 
+                <p class="card-sub stage-explanation">Central Hub mô phỏng phát QR ký Ed25519. Edge chỉ dùng public key để xác thực credential.</p>
+
                 <label>
-                  Employee Profile
+                  Nhân viên
                   <select id="select-employee"></select>
                 </label>
                 <div id="employee-policy-note" class="policy-note"></div>
@@ -260,33 +248,41 @@
                   <div class="qr-box" id="qr-visual-container" title="Presentation QR Matrix"></div>
                   <div class="qr-meta-col">
                     <div class="qr-meta-label">Signed 2-Part Token</div>
-                    <code id="qr-token-preview" class="qr-token-code">None issued yet</code>
-                    <div id="qr-expiry-badge" class="qr-expiry">No active token</div>
+                    <code id="qr-token-preview" class="qr-token-code">Chưa tạo QR</code>
+                    <div id="qr-expiry-badge" class="qr-expiry">Chưa có QR đang hoạt động</div>
                     <div class="qr-meta-hint">Format: <code>base64url(JSON).base64url(sig)</code></div>
                   </div>
                 </div>
 
                 <div class="action-stack">
-                  <button id="btn-scan-qr" class="btn btn-primary btn-lg" type="button">Scan QR at Gate</button>
+                  <div class="primary-action-row">
+                    <button id="btn-gen-qr" class="btn btn-secondary btn-lg" type="button">1. Tạo QR</button>
+                    <button id="btn-scan-qr" class="btn btn-primary btn-lg" type="button" disabled>2. Quét QR tại cổng</button>
+                  </div>
+                  <div id="flow-action-hint" class="flow-action-hint">Tạo QR để mở khóa bước quét.</div>
+                  <div class="secondary-actions-label">Tình huống kiểm thử khác</div>
                   <div class="btn-grid-2">
-                    <button id="btn-gen-qr" class="btn btn-secondary" type="button">Generate QR</button>
-                    <button id="btn-replay-qr" class="btn btn-warning" type="button">Replay Same QR</button>
-                    <button id="btn-new-qr" class="btn btn-secondary" type="button">Generate New QR</button>
-                    <button id="btn-malformed-qr" class="btn btn-secondary" type="button">Submit Malformed QR</button>
+                    <button id="btn-replay-qr" class="btn btn-warning" type="button" disabled>Quét lại QR vừa dùng</button>
+                    <button id="btn-malformed-qr" class="btn btn-secondary" type="button">Thử QR lỗi</button>
                   </div>
                 </div>
 
                 <details class="claims-drawer">
-                  <summary>Inspect Signed Claims (JSON)</summary>
+                  <summary>Xem nội dung QR (JSON)</summary>
                   <pre id="qr-claims-preview" class="claims-box">{}</pre>
                 </details>
               </article>
 
-              <article class="card">
+              <article class="card flow-final-card">
                 <div class="card-header">
-                  <h2>Recent Gate Activity</h2>
-                  <button class="btn-link" id="btn-goto-ledger" type="button">Open SQLite Ledger &rarr;</button>
+                  <h2><span class="step-number">4</span> Đồng bộ Hub bất đồng bộ</h2>
                 </div>
+                <p class="card-sub">Attendance và outbox đã được commit cục bộ. Việc gửi Hub diễn ra sau, không nằm trên đường mở cổng.</p>
+                <div class="flow-completion-actions">
+                  <button class="btn btn-secondary" id="btn-goto-ledger" type="button">Kiểm tra dữ liệu đã lưu</button>
+                  <button class="btn btn-primary-soft" id="btn-flow-sync" type="button" disabled>Đồng bộ lên Hub</button>
+                </div>
+                <div class="recent-section-label">Lịch sử quét gần đây</div>
                 <div id="recent-activity-list" class="recent-list">
                   <div class="empty-note">No scans yet.</div>
                 </div>
@@ -300,13 +296,13 @@
           <article class="card card-full-table">
             <div class="card-header">
               <div>
-                <h2>Local SQLite WAL Database (<code>data/demo/edge.db</code>)</h2>
-                <p class="card-sub">Inspect durable audit attempts, confirmed attendance records, and transactional outbox rows.</p>
+                <h2>Bằng chứng lưu trữ cục bộ (<code>data/demo/edge.db</code>)</h2>
+                <p class="card-sub">Mọi lần quét tạo access attempt; chỉ passage confirmed mới tạo attendance và outbox trong cùng SQLite transaction.</p>
               </div>
               <div class="tabs">
-                <button class="tab-btn active" data-tab="attempts" type="button">Access Attempts (<span id="cnt-attempts">0</span>)</button>
-                <button class="tab-btn" data-tab="attendance" type="button">Attendance Records (<span id="cnt-attendance">0</span>)</button>
-                <button class="tab-btn" data-tab="outbox" type="button">Outbox Events (<span id="cnt-outbox">0</span>)</button>
+                <button class="tab-btn active" data-tab="attempts" type="button">Access attempts (<span id="cnt-attempts">0</span>)</button>
+                <button class="tab-btn" data-tab="attendance" type="button">Attendance confirmed (<span id="cnt-attendance">0</span>)</button>
+                <button class="tab-btn" data-tab="outbox" type="button">Transactional outbox (<span id="cnt-outbox">0</span>)</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -323,62 +319,62 @@
           <article class="card sync-topology-card">
             <div class="sync-flow">
               <div class="sync-node">
-                <span class="sync-node-title">Edge Local DB</span>
-                <span class="sync-node-sub">SQLite WAL (<code>attendance_records</code>)</span>
+                <span class="sync-node-title">Lưu cục bộ tại Edge</span>
+                <span class="sync-node-sub">SQLite WAL · <code>attendance_records</code></span>
               </div>
               <span class="sync-arrow">&rarr;</span>
               <div class="sync-node sync-node-outbox">
-                <span class="sync-node-title">Transactional Outbox</span>
-                <span class="sync-node-sub">Atomic queue (<code>PENDING</code> / <code>SYNCED</code>)</span>
+                <span class="sync-node-title">Transactional outbox</span>
+                <span class="sync-node-sub">Commit cùng attendance · <code>PENDING</code> / <code>SYNCED</code></span>
               </div>
               <span id="sync-flow-link" class="sync-arrow sync-arrow-online">&rarr;</span>
               <div id="sync-flow-hub" class="sync-node sync-node-hub">
-                <span class="sync-node-title">Simulated Central Hub</span>
-                <span class="sync-node-sub" id="sync-flow-hub-sub">Idempotent ingestion (ONLINE)</span>
+                <span class="sync-node-title">Central Hub mô phỏng</span>
+                <span class="sync-node-sub" id="sync-flow-hub-sub">Nhận event idempotent · ONLINE</span>
               </div>
             </div>
           </article>
           <div class="sync-workspace">
             <article class="card">
               <div class="card-header">
-                <h2>Edge &harr; Central Hub Connectivity</h2>
-                <span id="sync-worker-badge" class="pill pill-neutral">Worker Ready</span>
+                <h2>Kết nối Edge &harr; Hub</h2>
+                <span id="sync-worker-badge" class="pill pill-neutral">Sync worker sẵn sàng</span>
               </div>
 
               <div id="wan-link-banner" class="wan-link wan-online">
                 <span class="wan-dot"></span>
-                <span id="wan-link-label">Edge &harr; Hub Link: ONLINE</span>
+                <span id="wan-link-label">Đường truyền Edge &harr; Hub: ONLINE</span>
               </div>
 
               <div class="sync-btn-row">
-                <button id="btn-toggle-hub" class="btn btn-secondary" type="button">Switch Hub OFFLINE</button>
-                <button id="btn-sync-now" class="btn btn-primary" type="button">Sync Pending Events</button>
-                <button id="btn-retry-now" class="btn btn-secondary" type="button">Simulate Retry</button>
+                <button id="btn-toggle-hub" class="btn btn-secondary" type="button">Chuyển Hub OFFLINE</button>
+                <button id="btn-sync-now" class="btn btn-primary" type="button">Gửi event PENDING</button>
+                <button id="btn-retry-now" class="btn btn-secondary" type="button">Mô phỏng retry</button>
               </div>
 
               <label class="checkbox-inline">
                 <input id="chk-lose-ack" type="checkbox" />
-                Simulate Lost ACK on next push (Hub commits event, Edge times out waiting for ACK)
+                Mất ACK ở lần gửi kế tiếp: Hub đã commit nhưng Edge không nhận được ACK
               </label>
 
               <div class="sync-log-box">
-                <span class="sync-log-title">Retry Worker Output</span>
+                <span class="sync-log-title">Kết quả SyncRetryWorker</span>
                 <div id="sync-status-msg" class="sync-msg">Idle</div>
               </div>
             </article>
 
             <article class="card">
               <div class="card-header">
-                <h2>Outbox &amp; Hub Counters</h2>
+                <h2>Trạng thái giao event</h2>
                 <span class="tag tag-sim">SimulatedHubReceiver</span>
               </div>
               <div class="kpi-grid-3x2">
                 <div class="kpi kpi-warn"><span class="kpi-label">PENDING</span><strong id="kpi-pending">0</strong></div>
                 <div class="kpi kpi-ok"><span class="kpi-label">SYNCED</span><strong id="kpi-synced">0</strong></div>
-                <div class="kpi kpi-ok"><span class="kpi-label">Hub Events</span><strong id="kpi-hub">0</strong></div>
+                <div class="kpi kpi-ok"><span class="kpi-label">Hub events</span><strong id="kpi-hub">0</strong></div>
                 <div class="kpi"><span class="kpi-label">REJECTED</span><strong id="kpi-rejected">0</strong></div>
                 <div class="kpi"><span class="kpi-label">CONFLICT</span><strong id="kpi-conflict">0</strong></div>
-                <div class="kpi"><span class="kpi-label">Failures</span><strong id="kpi-failures">0</strong></div>
+                <div class="kpi"><span class="kpi-label">Retry failures</span><strong id="kpi-failures">0</strong></div>
               </div>
             </article>
           </div>
